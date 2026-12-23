@@ -1,0 +1,12 @@
+{
+  "name": "ourhome",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node bundle.mjs",
+    "preview": "node bundle.mjs --preview",
+    "dev": "node bundle.mjs && node dev.js",
+    "phone": "node bundle.mjs && node dev.js --lan --save",
+    "test": "node tests/sim.test.mjs"
+  }
+}

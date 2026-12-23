@@ -1,0 +1,65 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>우리집 · 네 식구의 하루</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#392220;font:16px system-ui;color:#623c29;overflow:hidden}body:before{content:"";position:fixed;inset:-50px;background:var(--art,url(/start)) center/cover;filter:blur(38px) brightness(.62)}main{height:100dvh;display:grid;place-items:center;position:relative}#scene{width:min(100vw,56.25dvh);aspect-ratio:var(--ratio,1051/1496);position:relative;background:var(--art,url(/start)) center/100% 100%;box-shadow:0 0 65px #301b1266;max-height:100dvh}#scene.start{width:min(100vw,70.25dvh)}#scene.night:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 87% 53%,#ffc05033,transparent 21%),linear-gradient(#16205171,#38214722 58%,#34245866);pointer-events:none}button,input,textarea{font:inherit;color:inherit;border:0;border-radius:22px;font-weight:700}button{background:#fff3dc;padding:12px 16px;cursor:pointer;box-shadow:0 3px 9px #49230630;touch-action:manipulation}button{font-size:14px;padding:11px 14px}button:active{scale:.95}button:disabled{opacity:.6}.hit{position:absolute;background:transparent;box-shadow:none;padding:0}.chip{position:absolute;font-size:14px;padding:8px 12px;background:#fffaedee;border:1px solid white}.chip:after{content:"";position:absolute;bottom:-5px;left:44%;background:#fff9ea;width:9px;height:9px;rotate:45deg}#toast{position:fixed;z-index:4;top:16%;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;border-radius:24px;background:#42291dee;color:white;line-height:1.55;text-align:center;padding:12px 20px;pointer-events:none}#toast:empty{display:none}dialog{width:min(91vw,390px);max-height:86dvh;background:#fff9eb;color:inherit;border:1px solid white;border-radius:28px;padding:26px;text-align:center;box-shadow:0 14px 55px #361e1755}dialog::backdrop{background:#31180866;backdrop-filter:blur(6px)}h2{margin:8px 0 16px;font-size:23px}p{line-height:1.75;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}small{font-size:14px;color:#80604d}.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0}.primary{color:white;background:#a34831}input,textarea{width:100%;margin:6px 0;padding:12px;background:#f5ead6;font-weight:500;border-radius:13px}textarea{height:155px;line-height:1.65}#close{position:sticky;float:right;top:0;margin:-9px -9px 0 0;padding:5px 12px;font-size:22px}.pic{width:100%;max-height:47dvh;object-fit:contain;border-radius:13px}#letter{font:18px/2 Georgia,serif;background:repeating-linear-gradient(transparent 0 35px,#e7c99e 35px 36px);text-align:left}#bottom{position:absolute;bottom:5%;width:100%;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}#bottom button{font-size:15px;padding:12px}#time{position:absolute;left:4%;top:4%;background:#4f301cc9;border-radius:20px;padding:9px 14px;color:white;font-weight:600;font-size:14px}.heart{position:absolute;pointer-events:none;color:#ff6867;text-shadow:0 1px 6px white;font-size:30px;animation:rise 1.4s forwards}@keyframes rise{to{transform:translateY(-90px) rotate(15deg);opacity:0}}.ball{position:absolute;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 30% 20%,#ffffac,#a8c050 55%,#587129);border:3px solid ivory}
+</style>
+<main><section id=scene class=start><button class=hit aria-label="편지 열기" style="left:20%;top:80%;width:60%;height:16%" onclick="letter()"></button></section></main>
+<div id=toast role=status></div><dialog id=panel><button id=close aria-label="닫기" onclick="panel.close()">×</button><div id=content></div></dialog>
+<script src="/three.js"></script><script>
+const $=id=>document.getElementById(id),scene=$('scene'),panel=$('panel'),content=$('content')
+let events=[],who=Number(localStorage.person||0),room='start',timer,loaded=false,score=0,ctx,seq=0
+const first=k=>events.find(e=>e.kind===k),names=()=>JSON.parse(first('names')?.value||'["보리","솜이"]'),person=i=>['크림','세이지'][i],escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const clock=(t=Date.now())=>new Date(t+32400000).toISOString().slice(11,16)
+const date=t=>new Date(t+32400000).toISOString().slice(0,10)
+const defaultLetter='네가 좋아할 만한 집을 한 채 준비했어.\n\n문을 열면 강아지가 먼저 달려오고, 고양이는 모른 척하다 네 옆에 살짝 앉는 집.\n\n하루가 길었던 날엔 여기서 만나자. 우리 넷이 꼭 붙어 쉬자. ♡'
+function sound(n=523){try{ctx??=new AudioContext();let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=n;g.gain.setValueAtTime(.05,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.35);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.4)}catch{}}
+function say(t){clearTimeout(timer);$('toast').textContent=t;timer=setTimeout(()=>$('toast').textContent='',3200)}
+function show(title,body){content.innerHTML='<h2>'+title+'</h2>'+body;if(!panel.open)panel.showModal();panel.scrollTop=0;sound()}
+function btn(t,fn,primary=false){return '<button class="'+(primary?'primary':'')+'" onclick="'+fn+'">'+t+'</button>'}
+async function sync(kind,pet=0,value=''){
+let id=++seq
+try{const r=await fetch('/events',kind?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,pet,value,who})}:{});if(!r.ok)throw Error()
+const next=await r.json();if(id>=seq||kind){events=next;loaded=true;if($('waiting'))waiting()}return true
+}catch{say('집에 연결하지 못했어. 잠시 후 다시 시도해 줘.');return false}}
+sync();setInterval(()=>{if(!document.hidden)sync();if($('time'))$('time').textContent=clock()+' · '+person(who)},7000)
+function letter(){if(!loaded)return sync().then(ok=>ok&&letter());show('사랑하는 너에게','<p id=letter>'+escapeText(first('letter')?.value||defaultLetter)+'</p><div class=row>'+btn('편지 쓰기','edit()')+btn('우리 집에 들어가기',"go('home')",true)+'</div>')}
+function edit(){show('첫 편지 쓰기','<textarea id=msg maxlength=650>'+escapeText(first('letter')?.value||defaultLetter)+'</textarea><p>저장하면 우리 집의 첫 편지가 바뀌어.</p>'+btn('저장하기','saveLetter()',true))}
+async function saveLetter(){let s=$('msg').value.trim();if(s&&await sync('letter',0,s))letter()}
+function area(label,x,y,w,h,action,chip=false){return '<button aria-label="'+label+'" class="'+(chip?'chip':'hit')+'" style="left:'+x+'%;top:'+y+'%;'+(chip?'':'width:'+w+'%;height:'+h+'%')+'" onclick="'+action+'">'+(chip?label:'')+'</button>'}
+function go(r){
+panel.close();room=r;score=0;let hr=+clock().slice(0,2),night=hr<6||hr>=19
+document.body.style.setProperty('--art','url(/'+r+'?scene=2)');scene.style.setProperty('--ratio',r==='start'?'1051/1496':'941/1672');scene.className=r==='start'?'start':night&&r!=='bed'?'night':''
+if(r==='start'){scene.innerHTML=area('편지 열기',20,80,60,16,'letter()');return}
+let h='<button id=time onclick="settings()">'+clock()+' · '+person(who)+'</button>'
+h+='<div style="position:absolute;right:4%;top:4%;display:flex;gap:5px">'+btn('편지','letter()')+btn('가족사진','camera()')+'</div>'
+h+='<div id=bottom>'+Object.entries({home:'거실',food:'주방',bed:'침실',play:'마당'}).map(([k,n])=>btn(n,"go('"+k+"')",r===k)).join('')+'</div>'
+let controls=r==='home'?btn('돌봄 일지','diary()')+btn('집 설정','settings()'):r==='food'?btn('밥 주기',"choose('밥')")+btn('물 주기',"choose('물')"):r==='bed'?btn('토닥이기',"choose('토닥임')")+btn('사진 액자','frame()'):btn('공놀이 시작','ball()')
+h+='<div style="position:absolute;top:12%;right:4%;display:flex;gap:6px">'+controls+'</div>'
+scene.innerHTML=h;beginLive();sound(392)
+}
+function heart(i){for(let j=0;j<4;j++){let el=document.createElement('span');el.className='heart';el.textContent='♥';el.style.left=(30+i*34+Math.random()*12)+'%';el.style.top=(49+Math.random()*8)+'%';scene.append(el);setTimeout(()=>el.remove(),1500)}sound(i?784:659)}
+function pet(i){care(i,'쓰다듬기')}
+async function care(i,a){panel.close();emotion(i,a);heart(i);let n=names()[i],count=events.filter(e=>e.kind==='care'&&e.who===who&&e.pet===i&&e.value===a).length
+say(n+' · '+(a==='쓰다듬기'?(count>2?(i?'익숙한 손길에 배를 보여 줘!':'‘손’을 배웠어! 앞발을 척 내밀어.'):(i?'눈을 가늘게 뜨고 골골거려.':'꼬리를 흔들며 손에 코를 비벼.')):a==='밥'?'사료를 오독오독 먹었어.':a==='물'?'물을 찹찹 마셨어.':a==='토닥임'?'서로 꼭 붙어 잠들었어.':'공을 다시 가져왔어!'))
+await sync('care',i,a)}
+function choose(a){show('누구를 챙겨 줄까?','<div class=row>'+names().map((n,i)=>btn(escapeText(n),'care('+i+",'"+a+"')",true)).join('')+'</div>')}
+function ball(){if($('ball'))return;let el=document.createElement('button');el.id='ball';el.className='ball';el.ariaLabel='공 잡기';scene.append(el);const move=()=>{el.style.left=8+Math.random()*71+'%';el.style.top=20+Math.random()*53+'%'};move();say('초록 공을 세 번 잡아 봐!');el.onclick=()=>{sound(520+score*100);if(++score===3){el.remove();score=0;choose('공놀이')}else{say(score+' / 3');move()}}}
+function settings(){show('우리 집','<small>이 기기에서 사용할 캐릭터</small><div class=row>'+[0,1].map(i=>btn(person(i),'switchTo('+i+')',who===i)).join('')+'</div><label>골든 리트리버<input maxlength=10 id=dog value="'+escapeText(names()[0])+'"></label><label>랙돌<input maxlength=10 id=cat value="'+escapeText(names()[1])+'"></label><div class=row>'+btn('이름 저장','saveNames()',true)+btn('첫 장면 다시 보기',"go('start')")+'</div><div class=row>'+btn('돌봄 일지','diary()')+btn('사진 액자','frame()')+btn('편지 쓰기','edit()')+'</div><small>기본 돌봄은 자동이야. 언제든 편하게 들러.</small>')}
+function switchTo(i){localStorage.person=who=i;$('time').textContent=clock()+' · '+person(i);settings()}
+async function saveNames(){let n=[$('dog').value.trim(),$('cat').value.trim()];if(n.includes('')||n[0]===n[1])return alert('서로 다른 이름을 적어 줘.');if(await sync('names',0,JSON.stringify(n))){panel.close();say('이름을 기억했어!')}}
+function diary(){
+let logs=events.filter(e=>['gift','care'].includes(e.kind))
+show('돌봄 일지',names().map((n,i)=>{let a=logs.filter(e=>e.pet===i&&e.who===who),f=a.find(e=>e.kind==='gift'),usual=a.filter(e=>e.kind==='care'),fav=usual.map(e=>e.value).sort((x,y)=>usual.filter(e=>e.value===y).length-usual.filter(e=>e.value===x).length)[0]
+return '<p><b>'+escapeText(n)+' · ♥ '+usual.length+'</b><br><small>'+person(who)+' · '+escapeText(fav||'첫 만남')+(usual.length?' · '+clock(usual[0].stamp)+'에 만났어':'')+'<br>'+(f?'애착 물건은 '+escapeText(f.value):'아직 선물이 없어')+'</small></p>'+btn('선물하기','gift('+i+')')}).join('')+'<hr><small>최근 돌봄 기록</small>'+logs.slice(0,8).map(e=>'<p>'+date(e.stamp).slice(5)+' '+clock(e.stamp)+' · '+person(e.who)+'<br>'+escapeText(names()[e.pet]+' · '+e.value)+'</p>').join(''))}
+function gift(i){show('마음에 들까?','<div class=row>'+['체크 쿠션','토끼 인형','노란 담요'].map(x=>btn(x,"give("+i+",'"+x+"')")).join('')+'</div>')}
+async function give(i,v){if(await sync('gift',i,v)){panel.close();heart(i);say(names()[i]+' · '+v+' 곁에 쏙 붙었어.')}} 
+function camera(){show('가족사진','<div id=waiting></div>');waiting()}
+function waiting(){
+let calls=[0,1].map(i=>events.find(e=>e.kind==='call'&&e.who===i&&Date.now()-e.stamp<120000)),ok=calls.every(Boolean)&&calls[0].pet!==calls[1].pet
+$('waiting').innerHTML='<small>각자 한 마리씩 2분 안에 불러 줘.</small><p>'+calls.map((c,i)=>person(i)+' · '+(c?escapeText(names()[c.pet]):'기다리는 중')).join('<br>')+'</p><div class=row>'+names().map((n,i)=>btn(escapeText(n)+' 부르기',"sync('call',"+i+")")).join('')+'</div><div class=row>'+(ok?btn('가족사진 찍기','snap()',true):btn('사진 미리 보기','picture(false)'))+(first('photo')?btn('지난 사진','picture(true)'):'')+'</div><small>현재 '+person(who)+' · 캐릭터 변경은 집 설정에서</small>'}
+async function snap(){if(await sync('photo',0,'family'))picture(true)}
+function picture(saved){show(saved?'우리 네 식구':'가족사진 미리 보기','<img class=pic src=/photo alt="강아지와 고양이를 안은 두 사람"><p>'+(saved?date(first('photo').stamp):'두 아이가 모이면 이 그림이 액자에 담겨.')+'</p>'+btn('액자 보기','frame()'))}
+function frame(){let memo=JSON.parse(first('memo')?.value||'{}')
+show('침대 옆 작은 액자','<img class=pic id=preview alt="추억 사진"><p id=caption></p><label>둘의 사진 고르기<input type=file accept="image/*" id=file></label><input placeholder="그날의 한 줄" id=note maxlength=80><small>저장한 사진과 메모는 우리 집에서 함께 봐.</small><div class=row>'+btn('액자에 담기','saveFrame()',true)+(first('photo')?btn('가족사진 보기','picture(true)'):'')+'</div>')
+$('preview').src=memo.src?.startsWith('data:image/jpeg;base64,')?memo.src:'/photo';$('caption').textContent=$('note').value=memo.note||'';$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;let img=new Image(),url=URL.createObjectURL(f);try{img.src=url;await img.decode();let c=document.createElement('canvas'),s=Math.min(1,820/Math.max(img.height,img.width));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);$('preview').src=c.toDataURL('image/jpeg',.78)}catch{alert('다른 사진을 골라 줘.')}finally{URL.revokeObjectURL(url)}}}
+async function saveFrame(){let src=$('preview').src;if(await sync('memo',0,JSON.stringify({src:src.startsWith('data:')?src:'',note:$('note').value}))){panel.close();say('우리의 추억을 담았어.')}} 
+</script><script src="/live.js"></script></html>
