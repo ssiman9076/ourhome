@@ -15,6 +15,7 @@ Node.js 22.5 이상. 설치할 패키지는 없다.
 - `npm run dev` 내 컴퓨터에서만. 기록은 끄면 사라진다.
 - `npm run phone` 같은 와이파이의 휴대폰 두 대로 접속. 기록은 .data/house.db 에 남는다.
 - `npm test` 가상의 8일을 돌려 겹침, 이탈, 순간이동, 반복, 두 기기 일치를 검사한다. `node tests/sim.test.mjs 24` 처럼 날수를 늘릴 수 있다.
+- `npm run pages` GitHub Pages 용 dist/pages 를 만든다. main 에 올리면 .github/workflows/pages.yml 이 검사 후 자동으로 배포한다(저장소가 공개일 때만). 기록은 각 휴대폰에만 남는다.
 - `npm run preview` 서버 없이 한 기기에서 보는 dist/preview 를 만든다.
 
 ## 구조
