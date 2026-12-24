@@ -8,7 +8,7 @@ const list=k=>{try{const v=JSON.parse(first(k).value);return v&&typeof v==='obje
 export const names=()=>{const n=list('names');return typeof n[0]==='string'&&typeof n[1]==='string'?[n[0],n[1]]:['보리','솜이']}
 export const person=i=>{const n=list('people');return typeof n[i]==='string'&&n[i]?n[i]:['크림','세이지'][i]}
 export const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-0xac00;return w+(c>=0&&c<11172&&c%28?a:b)}
-const ONE=['names','people','memo','letter','photo','day','look'],db={list(){try{const l=JSON.parse(store.get('house','[]'));return Array.isArray(l)?l:[]}catch{return[]}},add(e){const l=this.list();e.id=(l[0]?.id||0)+1;e.stamp=Math.round(Date.now());l.unshift(e);const keep=new Set();store.set('house',JSON.stringify(l.filter(x=>ONE.includes(x.kind)?!keep.has(x.kind)&&keep.add(x.kind):true).slice(0,1500)))}}
+const ONE=['names','people','memo','letter','photo','day','look','build'],db={list(){try{const l=JSON.parse(store.get('house','[]'));return Array.isArray(l)?l:[]}catch{return[]}},add(e){const l=this.list();e.id=(l[0]?.id||0)+1;e.stamp=Math.round(Date.now());l.unshift(e);const keep=new Set();store.set('house',JSON.stringify(l.filter(x=>ONE.includes(x.kind)?!keep.has(x.kind)&&keep.add(x.kind):true).slice(0,1500)))}}
 let busy=Promise.resolve()
 export function sync(kind,pet=0,value=''){return busy=busy.then(async()=>{const who=S.who
  if(LOCAL){if(kind)db.add({who,kind,pet,value});S.events=db.list();cb.change();return true}
@@ -21,5 +21,5 @@ export const nightOf=i=>S.events.find(e=>e.kind==='night'&&e.who===i&&now()-e.st
 export const cares=i=>S.events.filter(e=>e.kind==='care'&&e.pet===i).length
 // 친밀도: 돌볼수록 오른다. [단계, 다음 단계까지 비율]
 export const bond=i=>{const n=cares(i);let l=1,a=0,b=3;while(n>=b){l++;a=b;b+=2+l*2}return[l,(n-a)/(b-a)]}
-export const LOOK=[{hair:'#2c2524',top:'#fffaf2',bottom:'#34353f',skin:'#ffd9bd'},{hair:'#33272a',top:'#c4dcf2',bottom:'#262635',skin:'#ffe3d2'}],HAIRS=['#2c2524','#33272a','#4a2e1f','#7a4a34','#b07a45','#d9a866','#b8685a'],TOPS=['#fffaf2','#c4dcf2','#7fbb8e','#f0a99c','#7ba3cc','#f3cc72','#4d4850','#c3aede','#c9524a'],BOTTOMS=['#34353f','#262635','#efe2c8','#4f6d93','#8a6a52','#d8a7a0'],SKINS=['#ffe3d2','#ffd9bd','#eab88f','#cf9468']
-const HEX=/^#[0-9a-f]{6}$/i;export const looks=()=>{const v=list('look');return LOOK.map((d,i)=>{const o={...d};for(const k in d)if(v.v===5&&HEX.test(v[i]?.[k]))o[k]=v[i][k];return o})}
+export const LOOK=[{hair:'#33272b',top:'#ead8cb',bottom:'#2b2d42',skin:'#fbd2b8'},{hair:'#33272b',top:'#b9c5e8',bottom:'#272a45',skin:'#fddccd'}],HAIRS=['#33272b','#1f1a1c','#4a2e1f','#7a4a34','#b07a45','#d9a866','#b8685a'],TOPS=['#ead8cb','#b9c5e8','#ffffff','#7fbb8e','#f0a99c','#7ba3cc','#f3cc72','#4d4850','#c3aede','#c9524a'],BOTTOMS=['#2b2d42','#272a45','#efe2c8','#4f6d93','#8a6a52','#d8a7a0'],SKINS=['#fddccd','#fbd2b8','#eab88f','#cf9468']
+const HEX=/^#[0-9a-f]{6}$/i;export const looks=()=>{const v=list('look');return LOOK.map((d,i)=>{const o={...d};for(const k in d)if(v.v===6&&HEX.test(v[i]?.[k]))o[k]=v[i][k];return o})}

@@ -1,11 +1,13 @@
 // 네 식구의 생활. 행동은 제너레이터로 적는다: 한 단계씩 yield 하고, 언제든 다른 행동으로 끊을 수 있다.
-import {zones,zoneAt,spots,path,free,blocked,clear} from './layout.js'
+import {zones,zoneAt,spots,path,free,blocked,clear,nodes} from './layout.js'
+import {THINGS} from './things.js'
 const {sqrt,min,max,abs,hypot,atan2,sin,cos,PI}=Math,clamp=(x,a,b)=>x<a?a:x>b?b:x
 const SP=[{slow:.7,walk:1.25,trot:2.4,run:4.6},{slow:.55,walk:1.05,trot:2.1,run:4.9},{slow:.9,walk:1.9,trot:3.4,run:4.3},{slow:.9,walk:1.9,trot:3.4,run:4.3}]
-export const actKo={sleep:'새근새근 자는 중',nap:'낮잠',cuddle:'꼭 붙어 자는 중',eat:'냠냠 먹는 중',drink:'물 마시는 중',sniff:'킁킁 탐험',follow:'졸졸 따라다니기',play:'놀자고 조르는 중',chase:'우다다 추격전',ball:'공놀이',fetch:'공 물어 오기',zoom:'우다다!',window:'창밖 구경',me:'너를 보는 중',scratch:'긁적긁적',roll:'뒹굴뒹굴',groom:'그루밍',loaf:'식빵 굽는 중',stalk:'살금살금',rub:'부비부비',butterfly:'나비 쫓기',dig:'땅 파기',greet:'코 인사',rest:'쉬는 중',welcome:'반겨 주는 중',petted:'쓰다듬 받는 중',item:'애착 물건 곁에서',come:'달려가는 중',lick:'핥아 주는 중',guard:'곁을 지키는 중',tower:'캣타워 정복',tail:'제 꼬리 잡기',beside:'네 곁에서',pond:'연못 구경',yawn:'하품',night:'잘 준비',
- sofa:'소파에서 쉬는 중',cook:'요리 중',bed:'자는 중',bench:'벤치에서 바람 쐬는 중',petpet:'쓰다듬는 중',water:'꽃에 물 주는 중',stroll:'산책 중',throwball:'공 던져 주는 중',read:'책 읽는 중',control:'함께 노는 중',feed:'밥 챙겨 주는 중'}
+export const actKo={sleep:'새근새근 자는 중',nap:'낮잠',cuddle:'꼭 붙어 자는 중',eat:'냠냠 먹는 중',drink:'물 마시는 중',sniff:'킁킁 탐험',follow:'졸졸 따라다니기',play:'놀자고 조르는 중',chase:'우다다 추격전',ball:'공놀이',fetch:'공 물어 오기',zoom:'우다다!',window:'창밖 구경',me:'너를 보는 중',scratch:'긁적긁적',roll:'뒹굴뒹굴',groom:'그루밍',loaf:'식빵 굽는 중',stalk:'살금살금',rub:'부비부비',butterfly:'나비 쫓기',dig:'땅 파기',greet:'코 인사',rest:'쉬는 중',welcome:'반겨 주는 중',petted:'쓰다듬 받는 중',item:'애착 물건 곁에서',come:'달려가는 중',lick:'핥아 주는 중',guard:'곁을 지키는 중',tower:'캣타워 정복',tail:'제 꼬리 잡기',beside:'네 곁에서',pond:'연못 구경',yawn:'하품',night:'잘 준비',house:'집에서 쉬는 중',box:'상자에 쏙',climb:'블록 정상 정복',hurdle:'훌쩍 뛰어넘기',fire:'불 쬐는 중',toy:'새 물건 구경',curious:'이게 뭐야?',bring:'선물 가져오는 중',
+ sofa:'소파에서 쉬는 중',cook:'요리 중',bed:'자는 중',bench:'벤치에서 바람 쐬는 중',petpet:'쓰다듬는 중',gaze:'눈 맞추는 중',water:'꽃에 물 주는 중',stroll:'산책 중',throwball:'공 던져 주는 중',read:'책 읽는 중',control:'함께 노는 중',feed:'밥 챙겨 주는 중',gather:'재료 모으는 중',stool:'통나무 의자에서',admire:'흐뭇하게 구경 중'}
+export const SEAT=.02
 export class Life{
- constructor(hour,seed=Date.now()){this.r=(seed*2654435761)>>>0||7;this.t=0;this.h=hour;this.log=[];this.love=[0,0];this.items=[null,null];this.fx=[]
+ constructor(hour,seed=Date.now()){this.r=(seed*2654435761)>>>0||7;this.t=0;this.h=hour;this.log=[];this.love=[0,0];this.items=[null,null];this.fx=[];this.made=[];this.tops=[];this.drops=[]
   const nt=this.night,mk=(i,x,z)=>({i,x,y:0,z,yaw:i,v:0,turn:0,pose:'stand',pt:0,look:null,act:'rest',gen:null,cur:null,air:null,carry:null,last:{},busy:0,energy:.75,food:.6+.3*this.rnd(),water:.6,fun:.4,social:.5,arouse:.2,groom:.5,path:null,pet:i<2})
   this.a=[mk(0,-1.6,-1),mk(1,1.4,-1.4),mk(2,-.9,-3.6),mk(3,.9,-3.6)];this.pets=this.a.slice(0,2);this.ball={x:2.2,y:.18,z:1.6,vx:0,vy:0,vz:0,by:null};this.me=null;this.a.forEach(p=>this.next(p))}
  get night(){return this.h>=22.5||this.h<6.5?1:0}
@@ -26,6 +28,26 @@ export class Life{
  *do(p,t,look,o){yield{k:'pose',p,t,look,...o}}
  *up(s,yaw){yield{k:'up',x:s[0],z:s[1],y:s[2],yaw}}
  *wake(p){if(this.asleep(p)){yield*this.do('lie',this.R(.8,1.6));if(this.rnd()<.6)yield*this.do('yawn',2.4);yield*this.do('stretch',5);if(this.rnd()<.4)yield*this.do('shake',1.4)}}
+ // ---------- 만들어 놓은 물건 ----------
+ setMade(list){const old=this.made;this.made=list;const cover=new Set(list.filter(m=>m.y>0).map(m=>m.x+','+m.z+','+m.y));this.tops=list.filter(m=>THINGS[m.k].block&&!cover.has(m.x+','+m.z+','+(m.y+1))).map(m=>[m.x,m.z,m.y+1])
+  // 앉아 있던 물건이 사라졌으면 내려온다
+  for(const p of this.a){const w=old.find(m=>hypot(m.x-p.x,m.z-p.z)<.8&&p.y>.05&&!list.some(n=>n.id===m.id&&n.x===m.x&&n.z===m.z));if(!w||p.ctrl)continue;p.air=null;if(p.pet)this.set(p,'rest',(function*(){yield{k:'pose',p:'alert',t:1}})());else if(p.anim==='sit'){p.anim=null;p.y=0;const f=free(p.x,p.z);p.x=f[0];p.z=f[1];this.next(p)}}}
+ taken(p,m,r=1){return this.a.some(q=>q!==p&&hypot(q.x-m.x,q.z-m.z)<r)}
+ side(m,d){const a=m.r*PI/2;return[m.x+sin(a)*d,m.z+cos(a)*d]}
+ drop_(m,x,z){if(this.drops.length>7)return;const f=free(x,z);this.drops.push({m,x:f[0],z:f[1],id:this.t+this.rnd()})}
+ // 블록 더미의 꼭대기까지 두 칸씩 밟고 오르는 길
+ climbWay(){const T=this.tops.slice().sort((a,b)=>b[2]-a[2]);for(const g of T.slice(0,6)){let c=g;const w=[g],seen=new Set([g]);while(c&&c[2]>2){const n=T.filter(q=>!seen.has(q)&&q[2]<c[2]&&c[2]-q[2]<=2&&hypot(q[0]-c[0],q[1]-c[1])<2.4).sort((a,b)=>a[2]-b[2])[0];if(n){w.unshift(n);seen.add(n)}c=n}if(c&&!this.taken(null,{x:g[0],z:g[1]},.8))return w}return null}
+ // 물건마다 쓰는 법
+ *use(p,m){const S=this,cat=p.i===1,k=m.k,yaw=m.r*PI/2,o=this.other(p)
+  if(k==='house'||k==='tent'){const f=S.side(m,2.3);yield*S.go(f[0],f[1]);if(S.taken(p,m)||!S.made.includes(m))return;yield*S.up([m.x,m.z,.1],yaw);if(cat)yield*S.do('knead',3);yield*S.do(cat?'loaf':'lie',S.R(7,14));if(p.energy<.7||S.night)yield*S.do('sleep',S.R(50,140),null,{fx:'sleep'});return}
+  if(k==='box'){yield*S.go(...S.side(m,1.3));if(S.taken(p,m,.8)||!S.made.includes(m))return;if(!cat){yield*S.do('sniff',2,m);yield*S.do('tilt',2,m);return}yield*S.do('crouch',.9,m);yield*S.up([m.x,m.z,.1],yaw);yield*S.do('knead',2);yield*S.do('loaf',S.R(9,20));if(p.energy<.7)yield*S.do('sleep',S.R(40,110),null,{fx:'sleep'});return}
+  if(k==='hurdle'){for(let n=0;n<(cat?1:3);n++){const s=n%2?-1:1,a=S.side(m,1.75*s),b=S.side(m,-1.55*s);if(blocked(...a)||blocked(...b))return;yield*S.go(a[0],a[1],'run',{fx:'fun'});if(!S.made.includes(m))return;yield{k:'up',x:b[0],z:b[1],y:0,h:1.25}}yield*S.do(cat?'sit':'bow',2,o,{fx:'fun'});return}
+  if(k==='fire'){const a=p.i*1.7+S.R(-.4,.4)+.4;yield*S.go(m.x+sin(a)*2,m.z+cos(a)*2);yield{k:'face',q:m};yield*S.do('sit',2.5,m);yield*S.do(cat?'loaf':'lie',S.R(12,26),m,{fx:'social'});return}
+  if(k==='rug'){yield*S.go(m.x+S.R(-.6,.6),m.z);yield*S.do(cat?'knead':'sniff',2);yield*S.do(S.rnd()<.4?'belly':cat?'loaf':'lie',S.R(7,14));return}
+  if(THINGS[k].block){if(cat){const w=S.climbWay();if(w){yield*S.go(w[0][0],w[0][1]+1.3,'trot');for(const q of w)yield*S.up(q);if(p.y>.05){yield*S.do('watch',S.R(3,6),o);yield*S.do('loaf',S.R(8,18))}return}}}
+  yield*S.to(m,'walk',{near:1.5});yield{k:'face',q:m};yield*S.do('sniff',S.R(1.5,2.6),m);if(k==='wheel')yield*S.do(cat?'watch':'tilt',S.R(5,9),[m.x,1.4,m.z]);else if(k==='snow')yield*S.do(cat?'hiss':'bow',1.6,m,{fx:'fun'});else yield*S.do('sit',2,m)}
+ // 새로 놓인 물건은 둘이 달려와 확인한다
+ curious(m){for(const q of this.pets){if(this.asleep(q)||this.t<q.busy||q.y>.05||hypot(q.x-m.x,q.z-m.z)>16)continue;const S=this,cat=q.i===1,mine=THINGS[m.k].block?cat:m.k==='box'?cat:m.k==='house'?!cat:true;this.set(q,'curious',(function*(){yield*S.to(m,cat?'trot':'run',{near:1.7});yield{k:'face',q:m};yield*S.do(cat?'alert':'tilt',1,m);if(mine)yield*S.use(q,m);else{yield*S.do('sniff',2,m);yield*S.do('sit',2,S.human(q))}})(),3)}}
  // ---------- 강아지, 고양이 ----------
  next(p){return p.pet?this.nextPet(p):this.nextMan(p)}
  nextPet(p){const S=this,o=this.other(p),cat=p.i===1,C=[],nt=this.night,z=this.zone(p),same=this.near(p,o)<9,os=this.asleep(o),hu=this.human(p),hn=this.near(p,hu)<10&&!this.asleep(hu),tired=clamp(1.02-p.energy+nt*.5-p.arouse,0,2),act=1-clamp(tired-.4,0,.8)
@@ -62,8 +84,12 @@ export class Life{
    A('scratch',.16,70,function*(){yield*S.do('scratch',S.R(2,3));yield*S.do('shake',1.4)})
    A('tail',.26*act*(1.2-p.fun),90,function*(){yield*S.do('tail',S.R(2.5,4),null,{spin:5.2,fx:'fun'});yield*S.do('sit',2)})
    A('roll',(z==='play'?.42:.18)*act,90,function*(){yield*S.do('lie',1);yield*S.do('belly',S.R(3,5.5),null,{fx:'fun'});yield*S.do('shake',1.4)})
-   if(!nt)A('dig',(z==='play'?.6:.18)*act,130,function*(){const d=spots.dig;yield*S.go(d[0]+S.R(-.6,.6),d[1]+S.R(-.4,.4),'trot');yield*S.do('sniff',1.4);yield*S.do('dig',S.R(3,6),null,{fx:'fun'});yield*S.do('sniffup',1.4)})}
+   if(!nt)A('dig',(z==='play'?.6:.18)*act,130,function*(){const d=spots.dig;yield*S.go(d[0]+S.R(-.6,.6),d[1]+S.R(-.4,.4),'trot');yield*S.do('sniff',1.4);yield*S.do('dig',S.R(3,6),null,{fx:'fun'});if(S.rnd()<.7)S.drop_(S.rnd()<.3?'g':'s',p.x+sin(p.yaw)*.9,p.z+cos(p.yaw)*.9);yield*S.do('sniffup',1.4)})}
   if(!nt)A('pond',.2*act,200,function*(){const q=spots.pond;yield*S.go(q[0]+.9,q[1]+.6);yield{k:'face',q:{x:q[0]-1.6,z:q[1]}};yield*S.do('sniff',2.2);yield*S.do('watch',S.R(3,7),[q[0]-1.6,0,q[1]])})
+  if(S.made.length){const by=(...k)=>S.made.filter(m=>k.includes(m.k)&&!S.taken(p,m)&&hypot(m.x-p.x,m.z-p.z)<26),act1=(n,l,b,c)=>{if(l.length)A(n,b,c,()=>S.use(p,S.pick(l)))}
+   act1('house',by(...(cat?['tent']:['house','tent'])),.3+tired*.5,240);act1('hurdle',by('hurdle'),(cat?.2:.62)*act*(1.2-p.fun),90);act1('fire',by('fire'),nt||S.h>17?.66:.3,150);act1('toy',by('wheel','snow','pot','rug','lamp','table'),.4*act,80)
+   if(cat){act1('box',by('box'),.5+tired*.3,200);if(S.tops.length>0&&S.climbWay())act1('climb',S.made.filter(m=>THINGS[m.k].block).slice(0,1),.62*act,100)}}
+  if(!nt&&hn&&S.drops.length<6)A('bring',.34*act,cat?260:300,function*(){const s=S.spot('play');yield*S.go(s[0],s[1],'trot');yield*S.do(cat?'crouch':'dig',S.R(1.5,3));yield*S.to(hu,cat?'walk':'trot',{near:1.6});yield{k:'face',q:hu};yield*S.do(cat?'sniff':'bow',1,hu);S.drop_(S.rnd()<.14?'g':S.pick(cat?['c','f','c']:['w','s','w']),p.x+sin(p.yaw)*.7,p.z+cos(p.yaw)*.7);yield*S.do('sit',3,hu)})
   C.sort((a,b)=>b[0]-a[0]);const [,n,f]=C[0];this.set(p,n,(function*(){if(!['nap','sleep','cuddle'].includes(n))yield*S.wake(p);yield*f()})())}
  // ---------- 우리 두 사람 ----------
  nextMan(p){const S=this,o=this.other(p),nt=this.night,C=[],L=p.i===2?-1:1,A=(n,b,c,f)=>{const l=p.last[n]??-1e9;C.push([b*clamp((S.t-l)/c,.03,1)+S.rnd()*.3,n,f])},sit=function*(x,z,y,yaw,seat,t){const f=free(x,z+1.7);yield*S.go(f[0],f[1]);yield{k:'sit',x,z,y,yaw,t,seat}}
@@ -75,9 +101,14 @@ export class Life{
   if(!nt)A('bench',.3,120,()=>sit(-5.5,6.05,.02,0,'bench',S.R(12,24)))
   if(!nt)A('water',.28,150,function*(){for(const x of[-9.4,5.4,8]){yield*S.go(x,6.5);yield{k:'yaw',yaw:PI};yield*S.do('use',3,[x,.5,5])}})
   A('throwball',.62,60,function*(){if(yield*S.to(S.ball,'trot',{near:1})){if(S.grab(p)){yield*S.do('pick',1.1);const d=S.pets[0];yield{k:'face',q:d};S.throwBall(p,S.R(4,7));yield*S.do('throw',1.1);yield*S.do('cheer',2)}}})
+  if(!S.asleep(o)&&o.y<.05&&!o.ctrl&&S.t>o.busy)A('gaze',.60,95,function*(){if(yield*S.to(o,'walk',{near:1.15}))S.gaze(p,o)})
   A('armchair',.22,120,()=>sit(-4.05,-5.15,.12,.785,'armchair',S.R(12,22)))
+  if(!nt&&S.drops.length<5)A('gather',.3,170,function*(){const n=S.pick(nodes);yield*S.go(n[1],n[2]+(n[4]==='bush'?1.3:-1.3));yield{k:'face',q:{x:n[1],z:n[2]}};yield*S.do('use',2.6,[n[1],1.2,n[2]]);S.drop_(n[0],p.x+S.R(-.8,.8),p.z+S.R(-.8,.8));yield*S.do('idle',1.5)})
+  if(S.made.length){const st=S.made.filter(m=>m.k==='stool'&&!S.taken(p,m)),ad=S.made.filter(m=>m.y<.5&&!THINGS[m.k].flat);if(st.length&&!nt)A('stool',.36,170,()=>{const m=S.pick(st);return sit(...S.side(m,.26),SEAT,m.r*PI/2,'stool',S.R(12,24))});if(ad.length&&!nt)A('admire',.32,140,function*(){const m=S.pick(ad);yield*S.to(m,'walk',{near:1.9});yield{k:'face',q:m};yield*S.do('idle',S.R(3,5),[m.x,1,m.z])})}
   C.sort((a,b)=>b[0]-a[0]);this.set(p,C[0][1],C[0][2]())}
  // ---------- 사람이 거는 행동 ----------
+ // 둘이 마주 서서 손을 잡고 눈을 맞춘다
+ gaze(p,o){const S=this,gap=.92,dx=o.x-p.x,dz=o.z-p.z,d=hypot(dx,dz)||1,m=[(p.x+o.x)/2,(p.z+o.z)/2],pose=(a,b,s)=>(function*(){yield{k:'slide',x:m[0]+s*dx/d*gap/2,z:m[1]+s*dz/d*gap/2,q:b,t:.5};yield*S.do('gaze',s<0?6:6.4,b);yield*S.do('idle',1,b)})();if(blocked(m[0]-dx/d*gap/2,m[1]-dz/d*gap/2)||blocked(m[0]+dx/d*gap/2,m[1]+dz/d*gap/2))return;if(!p.ctrl)this.set(p,'gaze',pose(p,o,-1),7);else{p.x=m[0]-dx/d*gap/2;p.z=m[1]-dz/d*gap/2}if(!o.ctrl)this.set(o,'gaze',pose(o,p,1),7);this.fx.push(['heart',p.i,3],['heart',o.i,3])}
  stroke(p,q){const S=this,cat=q.i===1;this.love[q.i]++;q.social=min(1,q.social+.4);q.arouse=max(q.arouse,.5);this.fx.push(['heart',q.i,this.asleep(q)?2:5]);if(this.asleep(q)){this.set(q,'petted',(function*(){yield*S.do('loaf',2.4,p);yield*S.do(cat?'loaf':'lie',4,p);yield*S.do('sleep',30,null,{fx:'sleep'})})(),3);return}
   if(q.y>.05){q.cur=null;q.gen=(function*(){yield*S.do('loaf',4,p)})();q.act='petted';return}
   this.set(q,'petted',(function*(){yield{k:'face',q:p};yield*S.do('enjoy',3.2,p);if(S.love[q.i]>3)yield*S.do(cat?(S.rnd()<.5?'belly':'rub'):S.pick(['paw','belly','beg']),3,p);yield*S.do('sit',1.6,p)})(),4)}
@@ -113,6 +144,7 @@ export class Life{
   if(s.k==='pose'){stop();p.x+=sin(p.yaw)*p.v*dt*(blocked(p.x+sin(p.yaw)*.4,p.z+cos(p.yaw)*.4)?0:1);p.z+=cos(p.yaw)*p.v*dt*(blocked(p.x+sin(p.yaw)*.4,p.z+cos(p.yaw)*.4)?0:1);if(p.pet)pose(s.p==='tail'?'sniff':s.p);else{pose(s.p);p.anim=s.p}p.look=s.look&&s.look.x==null?{x:s.look[0],y:s.look.length>2?s.look[1]:.2,z:s.look[s.look.length-1]}:s.look||null
    if(s.spin){p.yaw+=s.spin*dt;p.turn=s.spin}else if(p.look&&el<1.4&&p.y<.05&&!['lie','loaf','sleep','side','belly'].includes(s.p))this.turn(p,atan2(p.look.x-p.x,p.look.z-p.z),5,dt)
    if(s.fx==='sleep'&&el>20&&p.energy>.97&&!this.night)return done(true);if(el>=s.t)done(true);return}
+  if(s.k==='slide'){stop();pose('stand');s.x0??=p.x;s.z0??=p.z;const q=min(1,el/s.t),e=q*q*(3-2*q);p.x=s.x0+(s.x-s.x0)*e;p.z=s.z0+(s.z-s.z0)*e;this.turn(p,atan2(s.q.x-p.x,s.q.z-p.z),8,dt);if(q>=1)done(true);return}
   if(s.k==='face'||s.k==='yaw'){stop();pose('stand');if(this.turn(p,s.k==='yaw'?s.yaw:atan2(s.q.x-p.x,s.q.z-p.z),7,dt)<.12||el>1.4)done(true);return}
   if(s.k==='up'||s.k==='down'||s.k==='hop'){{if(s.k==='down'){if(p.y<.05)return done(true);const f=free(p.x,p.z+1.5);s.x=f[0];s.z=f[1];s.y=0}if(s.k==='up'&&hypot(s.x-p.x,s.z-p.z)>3.4)return done(false);if(s.k==='hop'){const q=s.q,a=q?atan2(q.x-p.x,q.z-p.z):p.yaw,l=min(1.1,.3+p.v*.25),x=p.x+sin(a)*l,z=p.z+cos(a)*l;s.x=blocked(x,z)?p.x:x;s.z=blocked(x,z)?p.z:z;s.y=0}
      if(s.k!=='hop'&&this.turn(p,atan2(s.x-p.x,s.z-p.z),9,dt)>.35&&el<.7){stop();pose('stand');return}pose('stand');const o=this.other(p);if(s.k==='up'&&o.y>.05&&hypot(o.x-s.x,o.z-s.z)<.9&&abs(o.y-s.y)<.4)s.x+=o.x>=s.x?-.95:.95;p.air={s,x:p.x,y:p.y,z:p.z,x1:s.x,y1:s.y,z1:s.z,t:0,T:s.k==='hop'?.42:.52+abs(s.y-p.y)*.12,h:s.h||.35+max(0,s.y-p.y)*.35};return}}

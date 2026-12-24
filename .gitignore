@@ -4,3 +4,4 @@ worker/
 node_modules/
 __pycache__/
 site.tar.gz
+assets/private/

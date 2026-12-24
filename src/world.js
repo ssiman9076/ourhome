@@ -29,7 +29,7 @@ export class World{
   const wi={};for(const [m,x,z,r,o={}] of items)if(o.w)(wi[o.w]??=[]).push([m,x,o.y||0,z,r*PI/2,o.s||1])
   const N={N:[0,-1,-8.25],S:[0,1,4.25],W:[-1,0,14.25],E:[1,0,14.25],K:[1,0,-6],B:[1,0,6]}
   for(const k in seg){const g=new T.Group();this.baked(seg[k]).forEach(o=>g.add(o));const deco=new T.Group();if(wi[k])this.baked(wi[k]).forEach(o=>deco.add(o));S.add(g,deco);this.walls.push({k,g,deco,h:1})}
-  this.baked(items.filter(i=>i[0]&&!i[4]?.w).map(([m,x,z,r,o={}])=>[m,x,(o.y||0)+(m.startsWith('rug')?.03:.02),z,r*PI/2,o.s||1])).forEach(o=>S.add(o))
+  this.baked(items.filter(i=>i[0]&&!i[4]?.w).map(([m,x,z,r,o={}])=>[m,x,(o.y||0)+(m.startsWith('rug')?.045-M[m].hi[1]*(o.s||1)+.02:.02),z,r*PI/2,o.s||1])).forEach(o=>S.add(o))
   // 직접 만든 소품: 방석, 캣타워, 밥그릇
   const L=(c,o)=>new T.MeshLambertMaterial({color:c,...o}),add=(geo,mat,x,y,z,sx=1,sy=1,sz=1)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=m.receiveShadow=true;S.add(m);return m}
   const [dx,dz]=spots.dogBed,tor=new T.TorusGeometry(.92,.27,14,36);const ring=add(tor,L(0xd98a63),dx,.27,dz);ring.rotation.x=PI/2;add(new T.CylinderGeometry(.95,.95,.2,32),L(0xffeccb),dx,.14,dz)
@@ -51,9 +51,9 @@ export class World{
   // 흙 놀이터
   const dirt=new T.Mesh(new T.CircleGeometry(1.5,24),L(0xc89766));dirt.rotation.x=-PI/2;dirt.scale.set(1.2,.85,1);dirt.position.set(spots.dig[0],.015,spots.dig[1]);dirt.receiveShadow=true;S.add(dirt)
   // 나무: 둥근 카툰 나무와 전나무
-  const trunk=new T.CylinderGeometry(.13,.2,1,9),leafG=new T.IcosahedronGeometry(1,3),leafM=[0x7cc668,0x93d377,0x6bb862].map(c=>L(c)),tm=L(0xa8714a);this.leaves=leafM
-  trees.forEach(([x,z,s],i)=>{const G=new T.Group();const t=new T.Mesh(trunk,tm);t.scale.set(1.5,1.3,1.5);t.position.y=.6;G.add(t);const b=[[0,1.75,0,.92],[.55,1.5,.2,.62],[-.5,1.55,.15,.66],[.1,2.35,-.1,.62],[-.1,1.5,-.5,.58]];b.forEach(([a,c,d,r],k)=>{const m=new T.Mesh(leafG,leafM[(i+k)%3]);m.position.set(a,c,d);m.scale.setScalar(r);G.add(m)});G.scale.setScalar(s*.72);G.position.set(x,0,z);G.rotation.y=i*1.7;G.traverse(m=>{m.castShadow=m.receiveShadow=true});S.add(G)})
-  bushes.forEach(([x,z],i)=>{const G=new T.Group();[[0,.42,0,.62],[.5,.34,.1,.46],[-.5,.36,.05,.5]].forEach(([a,c,d,r],k)=>{const m=new T.Mesh(leafG,leafM[(i+k)%3]);m.position.set(a,c,d);m.scale.setScalar(r);G.add(m)});const fm=[L(0xff9fb0),L(0xffe08a),L(0xffffff),L(0xc7a6f0)][i%4];for(let k=0;k<9;k++){const a=k*2.4,f=new T.Mesh(new T.SphereGeometry(.085,8,6),fm);f.position.set(cos(a)*.62,.45+.32*sin(k*1.7),.25+sin(a)*.36);G.add(f)}G.position.set(x,0,z);G.traverse(m=>{m.castShadow=m.receiveShadow=true});S.add(G)})
+  const trunk=new T.CylinderGeometry(.13,.2,1,9),leafG=new T.IcosahedronGeometry(1,3),leafM=[0x7cc668,0x93d377,0x6bb862].map(c=>L(c)),tm=L(0xa8714a);this.leaves=leafM;this.plants={tree:[],bush:[]}
+  trees.forEach(([x,z,s],i)=>{const G=new T.Group();const t=new T.Mesh(trunk,tm);t.scale.set(1.5,1.3,1.5);t.position.y=.6;G.add(t);const b=[[0,1.75,0,.92],[.55,1.5,.2,.62],[-.5,1.55,.15,.66],[.1,2.35,-.1,.62],[-.1,1.5,-.5,.58]];b.forEach(([a,c,d,r],k)=>{const m=new T.Mesh(leafG,leafM[(i+k)%3]);m.position.set(a,c,d);m.scale.setScalar(r);G.add(m)});G.scale.setScalar(s*.72);G.position.set(x,0,z);G.rotation.y=i*1.7;G.traverse(m=>{m.castShadow=m.receiveShadow=true});S.add(G);this.plants.tree.push(G)})
+  bushes.forEach(([x,z],i)=>{const G=new T.Group();[[0,.42,0,.62],[.5,.34,.1,.46],[-.5,.36,.05,.5]].forEach(([a,c,d,r],k)=>{const m=new T.Mesh(leafG,leafM[(i+k)%3]);m.position.set(a,c,d);m.scale.setScalar(r);G.add(m)});const fm=[L(0xff9fb0),L(0xffe08a),L(0xffffff),L(0xc7a6f0)][i%4];for(let k=0;k<9;k++){const a=k*2.4,f=new T.Mesh(new T.SphereGeometry(.085,8,6),fm);f.position.set(cos(a)*.62,.45+.32*sin(k*1.7),.25+sin(a)*.36);G.add(f)}G.position.set(x,0,z);G.traverse(m=>{m.castShadow=m.receiveShadow=true});S.add(G);this.plants.bush.push(G)})
   // 울타리
   const fw=L(0xfff4e2),P=new T.RoundedBoxGeometry(.24,1.15,.13,2,.06),pts=[];for(let x=-18.5;x<=18.5;x+=.62){pts.push([x,17.9,0])}for(let z=5;z<=17.6;z+=.62){pts.push([-19,z,1],[19,z,1])}const I=new T.InstancedMesh(P,fw,pts.length),mt=new T.Matrix4();pts.forEach(([x,z,r],i)=>I.setMatrixAt(i,mt.makeRotationY(r*PI/2).setPosition(x,.55,z)));I.castShadow=I.receiveShadow=true;S.add(I);for(const y of[.38,.8]){const r1=new T.Mesh(new T.BoxGeometry(37.6,.11,.07),fw);r1.position.set(0,y,17.83);S.add(r1);for(const s of[-1,1]){const r2=new T.Mesh(new T.BoxGeometry(.07,.11,13),fw);r2.position.set(s*18.93,y,11.4);S.add(r2)}}
   // 풀포기와 꽃
@@ -70,6 +70,8 @@ export class World{
   this.sun.target.position.set(f.x,0,f.z);this.sun.position.set(f.x-9+d*-6,17-d*7,f.z+8)
   const inside=f.x>-14.2&&f.x<14.2&&f.z>-8.2&&f.z<4.2,P={N:[2,-8.25],S:[2,4.25],W:[0,-14.25],E:[0,14.25],K:[0,-6],B:[0,6]}
   for(const w of this.walls){const [ax,v]=P[w.k],c=ax?cam.z:cam.x,g=ax?f.z:f.x;let hide=(c-v)*(g-v)<0;if(!inside&&(w.k!=='S'))hide=hide&&!(f.z>4);w.h+=((hide?.10:1)-w.h)*(1-exp(-dt*9));w.g.scale.y=w.h;w.deco.visible=w.h>.75;}
+  // 카메라와 보고 있는 곳 사이를 가리는 나무는 비쳐 보이게 한다
+  const vx=f.x-cam.x,vz=f.z-cam.z,vl=vx*vx+vz*vz||1;for(const g of this.plants.tree){const q=((g.position.x-cam.x)*vx+(g.position.z-cam.z)*vz)/vl,k=max(0,min(1,q)),d=Math.hypot(cam.x+vx*k-g.position.x,cam.z+vz*k-g.position.z),y=cam.y+(f.y-cam.y)*k,on=q<.97&&d<g.scale.x*1.15&&y<g.scale.x*3.1;if(on!==!!g.see){g.see=on;g.children.forEach(m=>{m.m0??=m.material;m.material=on?(m.m0.userData.thin??=Object.assign(m.m0.clone(),{transparent:true,opacity:.2,depthWrite:false})):m.m0;if(on)m.material.color.copy(m.m0.color)})}}
   this.clouds.forEach((c,i)=>{c.position.x+=dt*(.25+.08*i);if(c.position.x>70)c.position.x=-70});this.toy.position.x=spots.catTower[0]-.75+.05*sin(t*1.7)
  }
 }

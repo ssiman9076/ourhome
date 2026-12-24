@@ -4,7 +4,7 @@ const type={css:'text/css;charset=utf-8',woff2:'font/woff2',glb:'model/gltf-bina
 const json=(o,s=200)=>Response.json(o,{status:s,headers:{'cache-control':'no-store'}})
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ourhome:'+s)))].map(b=>b.toString(16).padStart(2,'0')).join('')
 const door=`<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width"><title>우리집</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f3e2c8;color:#5b3a28;font:17px system-ui"><form method=post action=/enter style="text-align:center"><p>우리 둘만 아는 열쇠를 적어 줘.</p><input name=key type=password aria-label="열쇠" autofocus style="font:inherit;padding:12px;border:0;border-radius:12px"> <button style="font:inherit;padding:12px 18px;border:0;border-radius:12px;background:#8f4630;color:#fff">들어가기</button></form>`
-const KINDS=['care','call','letter','photo','names','people','memo','gift','visit','throw','night','day','look']
+const KINDS=['care','call','letter','photo','names','people','memo','gift','visit','throw','night','day','look','build']
 const page=(b,s=200,h={})=>new Response(b,{status:s,headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','referrer-policy':'same-origin','x-content-type-options':'nosniff',...h}})
 export default {async fetch(req,env){
  const {DB}=env,url=new URL(req.url),{pathname:p,origin,hostname}=url
@@ -25,11 +25,11 @@ export default {async fetch(req,env){
   if(req.headers.get('origin')!==origin||req.headers.get('content-type')!=='application/json')return new Response('',{status:403})
   let b;try{b=await req.json()}catch{return new Response('',{status:400})}
   const {who,kind,pet,value}=b||{}
-  if(![0,1].includes(who)||![0,1].includes(pet)||!KINDS.includes(kind)||typeof value!=='string'||value.length>(kind==='memo'?700000:800))return new Response('',{status:400})
+  if(![0,1].includes(who)||![0,1].includes(pet)||!KINDS.includes(kind)||typeof value!=='string'||value.length>(kind==='memo'?700000:kind==='build'?20000:800))return new Response('',{status:400})
   await DB.prepare('INSERT INTO family_events(stamp,data) VALUES(?,?)').bind(Date.now(),JSON.stringify({who,kind,pet,value})).run()
  }
  // since 이후에 생긴 기록만 돌려준다
  const since=Number(url.searchParams.get('since'))||0
- const {results}=await DB.prepare("SELECT id,stamp,data FROM family_events WHERE id>? AND (id IN (SELECT max(id) FROM family_events WHERE json_extract(data,'$.kind') IN ('names','people','memo','letter','photo','day','look') GROUP BY json_extract(data,'$.kind')) OR id IN (SELECT id FROM family_events WHERE json_extract(data,'$.kind') IN ('care','call','gift','visit','throw','night') ORDER BY id DESC LIMIT 4000)) ORDER BY id DESC").bind(since).all()
+ const {results}=await DB.prepare("SELECT id,stamp,data FROM family_events WHERE id>? AND (id IN (SELECT max(id) FROM family_events WHERE json_extract(data,'$.kind') IN ('names','people','memo','letter','photo','day','look','build') GROUP BY json_extract(data,'$.kind')) OR id IN (SELECT id FROM family_events WHERE json_extract(data,'$.kind') IN ('care','call','gift','visit','throw','night') ORDER BY id DESC LIMIT 4000)) ORDER BY id DESC").bind(since).all()
  return json({now:Date.now(),events:results.map(r=>{const e={...JSON.parse(r.data),stamp:r.stamp,id:r.id};if(e.kind==='memo'){let m={};try{m=JSON.parse(e.value)}catch{}e.value=JSON.stringify({note:m.note||'',src:m.src?'memo/'+r.id:''})}return e})})
 }}
