@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.js'
 import {spots,free} from './layout.js'
 import {first,together,special} from './db.js'
-import {built,GOALS} from './craft.js'
+import {built,GOALS,kid} from './craft.js'
 import {MI} from './things.js'
 import {menus} from './menu.js'
 import {G,goTo,me} from './app.js'
@@ -10,7 +10,8 @@ import {sfx} from './audio.js'
 const PI=Math.PI,{hypot,sin,max,min}=Math
 const L=(c,o)=>new T.MeshLambertMaterial({color:c,...o})
 // [이름, 버튼 글자, 그림, x, z, 눌리는 높이, 설 자리, 그림 표시 높이, 여는 창]
-const LIST=[['mail','편지','mail',...spots.mail,1.1,[spots.mail[0],spots.mail[1]+1.2],2.15,()=>menus.letter()],['cam','가족사진','cam',...spots.camera,1.3,[spots.camera[0]-.2,spots.camera[1]-1.2],2.45,()=>menus.camera()],['book','일지','book',4.6,-2.4,.6,[3.0,-2.4],1.35,()=>menus.diary()],['sign','만들기','hammer',...spots.sign,1.2,[spots.sign[0],spots.sign[1]+1.3],2.5,()=>menus.craft()],['frame','액자','heart',-3.4,-7.85,2.4,[-2.3,-5.8],3.4,()=>menus.frame()]]
+const LIST=[['mail','편지','mail',...spots.mail,1.1,[spots.mail[0],spots.mail[1]+1.2],2.15,()=>menus.letter()],['cam','가족사진','cam',...spots.camera,1.3,[spots.camera[0]-.2,spots.camera[1]-1.2],2.45,()=>menus.camera()],['book','일지','book',4.6,-2.4,.6,[3.0,-2.4],1.35,()=>menus.diary()],['sign','만들기','hammer',...spots.sign,1.2,[spots.sign[0],spots.sign[1]+1.3],2.5,()=>menus.craft()],['frame','액자','heart',-3.4,-7.85,2.4,[-2.3,-5.8],3.4,()=>menus.frame()],['post','성장','ruler',...spots.post,1.2,[spots.post[0]+1.2,spots.post[1]+.5],2.85,()=>menus.album()],['basket','아이 고르기','paw',...spots.basket,.4,[spots.basket[0]-.9,spots.basket[1]-1],1.75,()=>menus.pick()]]
+const live=a=>a[0]!=='basket'||!(kid(0)&&kid(1))
 let flag,board,bctx,btex,bsig='',fonts='',pic,psrc=null,marks=[],signG,bump=-9
 export function init(icons){const S=G.W.scene,box=(p,w,h,d,c,x,y,z,r=.05)=>{const m=new T.Mesh(new T.RoundedBoxGeometry(w,h,d,3,r),L(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m},cyl=(p,a,b,h,c,x,y,z)=>{const m=new T.Mesh(new T.CylinderGeometry(a,b,h,14),L(c));m.position.set(x,y,z);m.castShadow=true;p.add(m);return m},at=([x,z])=>{const g=new T.Group();g.position.set(x,0,z);S.add(g);return g}
  // 우체통: 새 편지가 오면 깃발이 선다
@@ -33,6 +34,6 @@ export function sync(){if(!bctx)return;const q=GOALS[built.g],n=q&&q[1](built),s
   const w=[sp,d,q?.[0],'우리 집×♥0123456789'].join('');if(w!==fonts){fonts=w;document.fonts?.load('40px Jua',w).then(()=>{bsig='';sync()}).catch(()=>{})}}
  let src='';try{src=JSON.parse(first('memo')?.value||'{}').src||''}catch{}if(!/^(memo\/\d+|data:image\/jpeg;base64,[\w+/=]+)$/.test(src))src='';if(src!==psrc){psrc=src;pic.visible=false;if(src){const i=new Image();i.onload=()=>{if(psrc!==src)return;const t=new T.Texture(i);t.colorSpace=T.SRGBColorSpace;const a=i.width/i.height,b=1.62/.84;if(a>b){t.repeat.x=b/a;t.offset.x=(1-b/a)/2}else{t.repeat.y=a/b;t.offset.y=(1-a/b)*.62}t.needsUpdate=true;pic.material.map=t;pic.material.needsUpdate=true;pic.visible=true};i.src=src}}}
 export const cheer=()=>{bump=G.t}
-export function near(p){let b=null,bd=1.75;for(const a of LIST){const d=hypot(a[6][0]-p.x,a[6][1]-p.z);if(d<bd){bd=d;b=a}}return b&&[[b[1],b[2],()=>{sfx('tap');b[8]()}],bd]}
-export function tap(x,y,scr){let b=null,bd=1e9;for(const a of LIST){const q=scr(a[3],a[5],a[4]),u=scr(a[3],a[5]+.62,a[4]);if(!q||!u||a[0]==='frame'&&!G.W.walls.find(w=>w.k==='N').deco.visible)continue;const d=hypot(q[0]-x,q[1]-y),r=max(20,min(70,Math.abs(u[1]-q[1])));if(d<r&&d<bd){bd=d;b=a}}if(!b)return false;sfx('tap');const p=me(),f=free(...b[6]);if(hypot(p.x-f[0],p.z-f[1])<1.1&&!p.anim){b[8]();return true}goTo(f[0],f[1],()=>{const q=me();q.yaw=Math.atan2(b[3]-q.x,b[4]-q.z);b[8]()});return true}
-export function draw(dt,letter){if(!flag)return;const t=G.t,p=me(),q=(t-bump)/.8;flag.rotation.x+=((letter?0:PI/2)-flag.rotation.x)*(1-Math.exp(-dt*6));signG.rotation.z=q<1?sin(q*22)*.06*(1-q):0;LIST.forEach((a,i)=>{const d=hypot(a[3]-p.x,a[4]-p.z),on=G.mode==='play'&&p.ctrl&&d<(a[0]==='mail'&&letter?40:3.6)&&(a[0]!=='frame'||G.W.walls.find(w=>w.k==='N').deco.visible),m=marks[i];m.material.opacity+=((on?1:0)-m.material.opacity)*(1-Math.exp(-dt*8));m.visible=!!m.material.map&&m.material.opacity>.02;m.position.y=a[7]+.06*sin(t*3+i)})}
+export function near(p){let b=null,bd=1.75;for(const a of LIST){if(!live(a))continue;const d=hypot(a[6][0]-p.x,a[6][1]-p.z);if(d<bd){bd=d;b=a}}return b&&[[b[1],b[2],()=>{sfx('tap');b[8]()}],bd]}
+export function tap(x,y,scr){let b=null,bd=1e9;for(const a of LIST){if(!live(a))continue;const q=scr(a[3],a[5],a[4]),u=scr(a[3],a[5]+.62,a[4]);if(!q||!u||a[0]==='frame'&&!G.W.walls.find(w=>w.k==='N').deco.visible)continue;const d=hypot(q[0]-x,q[1]-y),r=max(20,min(70,Math.abs(u[1]-q[1])));if(d<r&&d<bd){bd=d;b=a}}if(!b)return false;sfx('tap');const p=me(),f=free(...b[6]);if(hypot(p.x-f[0],p.z-f[1])<1.1&&!p.anim){b[8]();return true}goTo(f[0],f[1],()=>{const q=me();q.yaw=Math.atan2(b[3]-q.x,b[4]-q.z);b[8]()});return true}
+export function draw(dt,letter){if(!flag)return;const t=G.t,p=me(),q=(t-bump)/.8;flag.rotation.x+=((letter?0:PI/2)-flag.rotation.x)*(1-Math.exp(-dt*6));signG.rotation.z=q<1?sin(q*22)*.06*(1-q):0;LIST.forEach((a,i)=>{const d=hypot(a[3]-p.x,a[4]-p.z),on=G.mode==='play'&&p.ctrl&&live(a)&&(a[0]==='mail'&&letter||a[4]>4.2===p.z>4.2)&&d<(a[0]==='mail'&&letter||a[0]==='basket'?40:3.6)&&(a[0]!=='frame'||G.W.walls.find(w=>w.k==='N').deco.visible),m=marks[i],cd=hypot(a[3]-G.C.position.x,a[4]-G.C.position.z);m.scale.setScalar(.62*min(1,cd/8));m.material.opacity+=((on?1:0)-m.material.opacity)*(1-Math.exp(-dt*8));m.visible=!!m.material.map&&m.material.opacity>.02;m.position.y=a[7]+.06*sin(t*3+i)})}

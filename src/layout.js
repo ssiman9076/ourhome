@@ -30,8 +30,8 @@ export const bushes=[[-9,5.2],[-11.6,5.2],[5.4,5.2],[8,5.2],[13.6,5.2],[-17.6,12
 for(const [x,z] of trees)if(z>4)items.push(['',x,z,0,{b:[.7,.7]}])
 for(const [x,z] of bushes)items.push(['',x,z,0,{b:[.6,.6]}])
 // 직접 만든 소품 자리
-export const spots={bowlFood:[-7.1,-1.1],bowlWater:[-7.1,-.2],dogBed:[-4,1.4],catTower:[4.9,-.35],couch:[0,-6.05,.62],couchL:[-.85,-6.05,.62],couchR:[.85,-6.05,.62],bed:[10.4,-5.4,.78],bed2:[11.7,-5.1,.78],armchair:[-4.0,-5.1,.62],window:[0,-7],front:[0,-1.2],dig:[-9,11.5],pond:[-14.2,11],sun:[2.4,-1.4],door:[0,4.2],bench:[-5.5,6.1],tower:[4.9,-.35,2.05],mail:[2.7,5.6],sign:[-3,5.5],camera:[3.3,3.1]}
-items.push(['',...spots.mail,0,{b:[.3,.4]}],['',...spots.sign,0,{b:[.95,.12]}],['',...spots.camera,0,{b:[.35,.35]}])
+export const spots={bowlFood:[-7.1,-1.1],bowlWater:[-7.1,-.2],dogBed:[-4,1.4],catTower:[4.9,-.35],couch:[0,-6.05,.62],couchL:[-.85,-6.05,.62],couchR:[.85,-6.05,.62],bed:[10.4,-5.4,.78],bed2:[11.7,-5.1,.78],armchair:[-4.0,-5.1,.62],window:[0,-7],front:[0,-1.2],dig:[-9,11.5],pond:[-14.2,11],sun:[2.4,-1.4],door:[0,4.2],bench:[-5.5,6.1],tower:[4.9,-.35,2.05],mail:[2.7,5.6],sign:[-3,5.5],camera:[3.3,3.1],post:[-5.3,.15],basket:[1.9,2.3]}
+items.push(['',...spots.mail,0,{b:[.3,.4]}],['',...spots.sign,0,{b:[.95,.12]}],['',...spots.camera,0,{b:[.35,.35]}],['',...spots.post,0,{b:[.2,.2]}])
 items.push(['',spots.catTower[0],spots.catTower[1],0,{b:[.75,.75]}],['',spots.pond[0]-1.6,spots.pond[1],0,{b:[1.5,1.2]}])
 // ---------- 길찾기 ----------
 const S=.5,X0=-19.5,Z0=-8.5,NX=78,NZ=54,grid=new Uint8Array(NX*NZ)

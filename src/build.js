@@ -2,7 +2,7 @@
 import * as T from '../vendor/three.js'
 import {THINGS,MATS,MK,rect,snap,flowerbeds,MAXN,mi} from './things.js'
 import {nodes,canPut,free} from './layout.js'
-import {built,on,op,id,can,GOALS,refresh} from './craft.js'
+import {built,on,op,id,can,GOALS,refresh,care} from './craft.js'
 import {G,nope,me,take,goTo,puff,play} from './app.js'
 import {cheer} from './props.js'
 import {sfx} from './audio.js'
@@ -73,7 +73,7 @@ export function edit(){take();G.walk=null;clearGhost();B.k=null;B.mv=null;B.sel=
 const clearGhost=()=>{if(ghost){G.W.scene.remove(ghost);ghost.children.forEach(m=>m.material.dispose());ghost=null}}
 export function end(){clearGhost();B.k=B.mv=B.sel=null;mode(false);G.ctrlT=G.t}
 function put(){if(!B.k)return;at(B.x,B.z);const q=B.q,k=B.k;const bad=()=>nope(q.x,q.y+1.3,q.z);if(!q.ok)return bad();if(B.mv){op({o:'move',id:B.mv.id,x:q.x,z:q.z,y:q.y,r:B.r});pop[B.mv.id]=G.t;sfx('place');return edit()}
- if(!can(k))return bad();if(built.m.length>=MAXN)return bad();const m={id:id(),k,x:q.x,z:q.z,y:q.y,r:B.r};pop[m.id]=G.t;op({o:'put',m});sfx('place');const cu=!THINGS[k].block||built.m.filter(m=>THINGS[m.k].block).length%4===1;if(cu)G.life.curious(built.m.find(a=>a.id===m.id)||m);goal()
+ if(!can(k))return bad();if(built.m.length>=MAXN)return bad();const m={id:id(),k,x:q.x,z:q.z,y:q.y,r:B.r};pop[m.id]=G.t;op({o:'put',m});sfx('place');const cu=!THINGS[k].block||built.m.filter(m=>THINGS[m.k].block).length%4===1;if(cu)G.life.curious(built.m.find(a=>a.id===m.id)||m);goal();if(THINGS[k].g==='아이들')[0,1].forEach(i=>care(i,'make'))
  if(can(k)&&(THINGS[k].block||['fence','stone'].includes(k))){at(B.x,B.z);dock()}elseend()}
 function remove(){const m=B.sel;if(!m)return;op({o:'del',id:m.id});B.sel=null;sfx('pop');for(const k in THINGS[m.k].c)fly(k,m.x,m.y+1,m.z,min(3,THINGS[m.k].c[k]));dock()}
 const lone=m=>!THINGS[m.k].block||!built.m.some(a=>a.y>m.y&&abs(a.x-m.x)<.5&&abs(a.z-m.z)<.5)

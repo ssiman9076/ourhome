@@ -8,6 +8,7 @@
     "dev": "node bundle.mjs && node dev.js",
     "phone": "node bundle.mjs && node dev.js --lan --save",
     "pages": "node bundle.mjs --pages",
+    "cloud": "node bundle.mjs --cloud",
     "test": "node tests/life.test.mjs"
   }
 }

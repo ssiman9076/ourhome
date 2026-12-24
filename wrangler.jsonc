@@ -1,0 +1,9 @@
+// 둘이 같이 키우기용 서버 (Cloudflare Workers 무료 플랜). 자세한 순서는 CLOUD.md
+{
+  "name": "ourhome",
+  "main": "dist/cloud/worker.js",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "dist/cloud/public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "ourhome" }],
+  "build": { "command": "npm run cloud" }
+}
