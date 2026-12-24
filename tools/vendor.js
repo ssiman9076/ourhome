@@ -1,0 +1,5 @@
+export * from 'three'
+export {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+export {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+export {clone as cloneSkinned} from 'three/addons/utils/SkeletonUtils.js'
+export {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'

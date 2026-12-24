@@ -1,7 +1,7 @@
 // 뼈대와 자세. 시뮬레이션이 정한 상태(pose/속도/시선)를 받아 몸 전체를 움직인다.
 import meta from './pets-meta.js'
-import {furMaterial,skinMaterial,eyeMaterial} from './fur.js'
-const T=window.THREE,{sin,cos,abs,max,min,PI,exp,floor,sqrt,atan2,hypot}=Math
+import * as T from '../vendor/three.js'
+const {sin,cos,abs,max,min,PI,exp,floor,sqrt,atan2,hypot}=Math
 const clamp=(x,a,b)=>max(a,min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,sm=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
 const ease=(a,b,k,dt)=>b+(a-b)*exp(-k*dt)
 const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1)
@@ -47,40 +47,42 @@ const poses={
  hiss:(t,c)=>({pitch:.05,hy:.02,neck:.02,ear:-.8,lid:.7,tail:.5,wag:.4,wagf:7,bend:.12}),
  watch:(t,c)=>({...poses.sit(t,c),neck:-.02,ear:.3,wag:c?.25:.2,wagf:c?1.6:4}),
 }
+const mat=o=>o.gloss?new T.MeshPhongMaterial({color:o.color,shininess:60,specular:new T.Color(o.gloss*.35,o.gloss*.35,o.gloss*.35),side:o.side??T.FrontSide}):new T.MeshLambertMaterial({color:o.color,side:o.side??T.FrontSide})
+export const eyeLight={value:1}
+// 카툰 눈: 큰 눈동자, 또렷한 테두리, 하이라이트 두 개
+const eyeMat=cat=>new T.ShaderMaterial({uniforms:{gaze:{value:new T.Vector2()},pupil:{value:1},lit:eyeLight},vertexShader:'varying vec3 L;void main(){L=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 L;uniform vec2 gaze;uniform float pupil,lit;float sp(vec3 n,vec2 p,float r){return smoothstep(r,r*.82,acos(clamp(dot(n,normalize(vec3(p,1.))),-1.,1.)));}void main(){vec3 n=normalize(L),g=normalize(vec3(gaze,1.));float a=acos(clamp(dot(n,g),-1.,1.));vec3 q=n-g*dot(n,g);float R=${cat?'.92':'.95'},P=${cat?'.50':'.60'}*pupil;vec3 lo=${cat?'vec3(.35,.78,1.)':'vec3(.62,.33,.14)'},hi=${cat?'vec3(.06,.33,.80)':'vec3(.20,.085,.03)'},ed=${cat?'vec3(.02,.09,.30)':'vec3(.06,.02,.01)'};vec3 c=mix(lo,hi,smoothstep(-.55,.35,q.y));c=mix(c,ed,smoothstep(R*.84,R*.90,a));c=mix(c,vec3(.012,.008,.012),smoothstep(P+.03,P-.03,a));c=mix(c,vec3(1.,.98,.95),smoothstep(R-.02,R+.02,a));c*=lit;c=mix(c,vec3(1.),max(sp(n,vec2(-.30+gaze.x*.4,.40+gaze.y*.3),.30),sp(n,vec2(.34+gaze.x*.5,-.30+gaze.y*.5),.14)));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}`})
 export const poseNames=Object.keys(poses)
 let bin
 export async function loadPets(url){bin??=(typeof url==='string'?await (await fetch(url)).arrayBuffer():url);return bin}
 export class Pet{
- constructor(i,shells=22){
+ constructor(i){
   const cat=this.cat=i===1,m=this.m=meta[cat?'cat':'dog'];this.i=i;this.S=m.scale
   this.names=m.bones.map(b=>b[0]);this.J={};m.bones.forEach(b=>this.J[b[0]]=new T.Vector3(b[1],b[2],b[3]))
   this.mats=new Float32Array(16*m.bones.length);this.Q={};this.P={};for(const n of this.names){this.Q[n]=new T.Quaternion();this.P[n]=new T.Vector3()}
   const get=(k,C)=>new C(bin,m.parts[k][0],m.parts[k][1])
-  const g=this.geo=new T.InstancedBufferGeometry(),at=(n,a,s,norm)=>g.setAttribute(n,new T.BufferAttribute(a,s,norm))
-  at('position',get('pos',Uint16Array),3,true);at('normal',get('nrm',Int8Array),3,true);at('comb',get('comb',Int8Array),3,true);at('col',get('col',Uint8Array),3,true)
-  at('len',get('len',Uint8Array),1,true);at('si',get('si',Uint8Array),4,false);at('sw',get('sw',Uint8Array),4,true);g.setIndex(new T.BufferAttribute(get('idx',Uint16Array),1))
-  this.mat=furMaterial(this.mats,{freq:cat?8.2:6.6});this.setShells(shells)
-  this.root=new T.Group();this.fur=new T.Mesh(g,this.mat);this.fur.frustumCulled=false;this.root.add(this.fur)
+  const g=this.geo=new T.BufferGeometry(),at=(n,a,s,norm)=>g.setAttribute(n,new T.BufferAttribute(a,s,norm))
+  {const q=get('pos',Uint16Array),f=new Float32Array(q.length);for(let k=0;k<q.length;k++)f[k]=q[k]/65535*2.4-1.2;at('position',f,3,false)}at('normal',get('nrm',Int8Array),3,true);{const q=get('col',Uint8Array),f=new Float32Array(q.length);for(let k=0;k<q.length;k++)f[k]=(q[k]/255)**2;at('color',f,3,false)}
+  at('skinIndex',new Uint16Array(get('si',Uint8Array)),4,false);at('skinWeight',get('sw',Uint8Array),4,true);g.setIndex(new T.BufferAttribute(get('idx',Uint16Array),1))
+  this.root=new T.Group();const sm=this.fur=new T.SkinnedMesh(g,new T.MeshLambertMaterial({vertexColors:true}));sm.bindMode='detached';const sk=new T.Skeleton(this.names.map(()=>new T.Bone()),this.names.map(()=>new T.Matrix4()));sm.skeleton=sk;sm.bindMatrix.identity();sm.bindMatrixInverse.identity()
+  sk.update=()=>{sk.boneMatrices.set(this.mats);if(sk.boneTexture)sk.boneTexture.needsUpdate=true};sm.frustumCulled=false;sm.castShadow=sm.receiveShadow=true;this.root.add(sm)
   // 머리에 붙는 부품
   const h=this.headObj=new T.Group();this.root.add(h);h.matrixAutoUpdate=false
   const mesh=(p,n,ix,mat)=>{let q=new T.BufferGeometry();q.setAttribute('position',new T.BufferAttribute(p,3));if(n)q.setAttribute('normal',new T.BufferAttribute(n,3));q.setAttribute('uv',new T.BufferAttribute(new Float32Array(p.length/3*2),2));q.setIndex(new T.BufferAttribute(ix,1));if(!n)q.computeVertexNormals();let o=new T.Mesh(q,mat);o.frustumCulled=false;h.add(o);return o}
-  this.nose=mesh(get('nosep',Float32Array),get('nosen',Float32Array),get('nosei',Uint16Array),skinMaterial({color:cat?0xb8736a:0x33211f,gloss:cat?.45:1.1}))
-  mesh(get('mouthp',Float32Array),null,get('mouthi',Uint16Array),skinMaterial({color:cat?0x6b443a:0x6a3f28}))
+  this.nose=mesh(get('nosep',Float32Array),get('nosen',Float32Array),get('nosei',Uint16Array),mat({color:cat?0xb8736a:0x33211f,gloss:cat?.45:1.1}))
+  mesh(get('mouthp',Float32Array),null,get('mouthi',Uint16Array),mat({color:cat?0x6b443a:0x6a3f28}))
   const r=m.eyeR,sph=new T.SphereGeometry(r,28,20),lid=new T.SphereGeometry(r*1.09,24,10,0,PI*2,0,PI/2)
   this.eyes=[1,-1].map(s=>{const e=new T.Group();e.position.set(m.eye[0]*s,m.eye[1],m.eye[2]);const d=new T.Vector3(m.eyeDir[0]*s,m.eyeDir[1],m.eyeDir[2]);e.quaternion.setFromUnitVectors(Z,d);h.add(e)
-   const ball=new T.Mesh(sph,eyeMaterial(cat));e.add(ball)
-   const lm=skinMaterial({lash:1,fuzz:.4,color:cat?0x8a6c5b:0xf3cb98,side:T.DoubleSide}),lm2=skinMaterial({lash:1,fuzz:.4,color:cat?0x8a6c5b:0xf3cb98,side:T.DoubleSide}),up=new T.Mesh(lid,lm),lo=new T.Mesh(lid,lm2);lo.scale.y=-1;const U=new T.Group(),D=new T.Group();U.add(up);D.add(lo);e.add(U,D);return{e,ball,U,D,s}})
+   const ball=new T.Mesh(sph,eyeMat(cat));e.add(ball)
+   const lm=mat({lash:1,fuzz:.4,color:cat?0x7a5644:0xf2b260,side:T.DoubleSide}),lm2=mat({lash:1,fuzz:.4,color:cat?0x7a5644:0xf2b260,side:T.DoubleSide}),up=new T.Mesh(lid,lm),lo=new T.Mesh(lid,lm2);lo.scale.y=-1;const U=new T.Group(),D=new T.Group();U.add(up);D.add(lo);e.add(U,D);return{e,ball,U,D,s}})
   // 벌린 입과 혀
-  const k=cat?.62:1,mc=cat?[0,.452,.392]:[0,.664,.594];this.mouth=new T.Group();this.mouth.position.set(...mc);h.add(this.mouth)
-  const s1=new T.SphereGeometry(1,20,14);const hole=new T.Mesh(s1,skinMaterial({color:0x5a1f1e}));hole.scale.set(.054*k,.05*k,.036*k);hole.position.y=-.012*k;this.mouth.add(hole)
-  this.tongue=new T.Mesh(s1,skinMaterial({color:0xe8858a,gloss:.35}));this.tongue.position.set(0,-.034*k,.020*k);this.mouth.add(this.tongue);this.tk=k
-  if(cat){const w=[];for(const s of[1,-1])for(let j=0;j<4;j++){const a=new T.Vector3(s*.052,.478-.006*j,.385),L=.2-.02*abs(j-1.5),d=new T.Vector3(s,(1.2-j)*.17,.16-.04*j).normalize();const n=7;for(let q=0;q<n;q++){const p=u=>a.clone().addScaledVector(d,u*L).add(new T.Vector3(0,-.05*u*u,-.03*u*u));const A=p(q/n),B=p((q+1)/n),wA=.0016*(1-q/n),wB=.0016*(1-(q+1)/n);w.push(A.x,A.y-wA,A.z,B.x,B.y-wB,B.z,A.x,A.y+wA,A.z, B.x,B.y-wB,B.z,B.x,B.y+wB,B.z,A.x,A.y+wA,A.z)}}
+  const k=cat?.62:1,mc=cat?[0,.462,.418]:[0,.676,.640];this.mouth=new T.Group();this.mouth.position.set(...mc);h.add(this.mouth)
+  const s1=new T.SphereGeometry(1,20,14);const hole=new T.Mesh(s1,mat({color:0x5a1f1e}));hole.scale.set(.054*k,.05*k,.036*k);hole.position.y=-.012*k;this.mouth.add(hole)
+  this.tongue=new T.Mesh(s1,mat({color:0xe8858a,gloss:.35}));this.tongue.position.set(0,-.034*k,.020*k);this.mouth.add(this.tongue);this.tk=k
+  if(cat){const w=[];for(const s of[1,-1])for(let j=0;j<4;j++){const a=new T.Vector3(s*.066,.492-.006*j,.418),L=.2-.02*abs(j-1.5),d=new T.Vector3(s,(1.2-j)*.17,.16-.04*j).normalize();const n=7;for(let q=0;q<n;q++){const p=u=>a.clone().addScaledVector(d,u*L).add(new T.Vector3(0,-.05*u*u,-.03*u*u));const A=p(q/n),B=p((q+1)/n),wA=.0016*(1-q/n),wB=.0016*(1-(q+1)/n);w.push(A.x,A.y-wA,A.z,B.x,B.y-wB,B.z,A.x,A.y+wA,A.z, B.x,B.y-wB,B.z,B.x,B.y+wB,B.z,A.x,A.y+wA,A.z)}}
    const q=new T.BufferGeometry();q.setAttribute('position',new T.Float32BufferAttribute(w,3));const o=new T.Mesh(q,new T.MeshBasicMaterial({color:0xfffaf0,side:T.DoubleSide,transparent:true,opacity:.8}));o.frustumCulled=false;h.add(o)}
   this.p={...base};this.v={};this.phase=0;this.gait=0;this.run=0;this.lookYaw=0;this.lookPitch=0;this.gx=0;this.gy=0;this.blink=2;this.sac=0;this.sx=0;this.sy=0;this.earV=[0,0];this.earA=[0,0];this.wagP=i;this.prevYaw=0;this.turn=0;this.time=i*7;this.lastPose='';this.poseT=0
   this.mouthPos=new T.Vector3()
  }
- setShells(n){this.shells=n;this.ln=n;const a=new Float32Array(n);for(let j=0;j<n;j++)a[j]=j;this.geo.setAttribute('shell',new T.InstancedBufferAttribute(a,1));this.geo.instanceCount=n;this.geo._maxInstanceCount=n;this.mat.uniforms.shells.value=n}
- lod(n){if(n===this.ln)return;this.ln=n;this.geo.instanceCount=n;this.mat.uniforms.shells.value=n}
  // s:{pose,t,speed,air,look:Vector3|null,mood:{wag,happy,sleepy},turn}
  update(dt,s){
   dt=min(dt,.1);this.time+=dt;const time=this.time,c=this.cat,S=this.S,p=this.p
@@ -147,9 +149,8 @@ export class Pet{
   this.blink-=dt;let bl=1;if(this.blink<.13)bl=abs(this.blink-.065)/.065;if(this.blink<0)this.blink=Math.random()<.18?.28:1.6+Math.random()*4.2
   const slow=s.sleepy||0,li=min(p.lid,1-slow*(c?.12:.2))*bl,lw=min(p.low*(bl*.4+.6),li*1.7)
   for(const e of this.eyes){e.U.rotation.set(-lerp(-.12,c?1.02:1.0,li),0,-e.s*(c?.12:.14));e.D.rotation.set(lerp(.02,c?.92:.98,lw),0,e.s*.05);e.ball.material.uniforms.gaze.value.set(this.gx-e.s*(c?.22:.25),this.gy);e.ball.material.uniforms.pupil.value=ease(e.ball.material.uniforms.pupil.value,s.excite?1.22:c&&!s.night?1.0:1.18,3,dt)}
-  const mo=clamp(p.mouth+(c?0:(s.pant||0)*(.55+.12*sin(time*11))),0,1.2);this.mouth.visible=mo>.06;this.mouth.scale.set(.75+.25*min(1,mo),max(.05,mo),1);this.mouth.position.y=(c?.458:.672)-.010*mo*this.tk
+  const mo=clamp(p.mouth+(c?0:(s.pant||0)*(.55+.12*sin(time*11))),0,1.2);this.mouth.visible=mo>.06;this.mouth.scale.set(.75+.25*min(1,mo),max(.05,mo),1);this.mouth.position.y=(c?.466:.684)-.010*mo*this.tk
   const to=clamp(p.tongue+(c?0:mo*.8),0,1);this.tongue.visible=to>.05;this.tongue.scale.set(.030*this.tk,(.018+.028*to)*this.tk,(.018+.014*to)*this.tk);this.tongue.position.z=(.016+.012*to)*this.tk
-  this.mat.uniforms.wind.value.set(-this.turn*.12+sh*1.4,0,-min(v,2)*.32)
  }
- place(x,y,z,yaw,scale=1){this.root.position.set(x,y,z);this.root.quaternion.copy(ry(yaw)).multiply(this.rollQ||rz(0));if(this.off)this.root.position.add(this.off.clone().applyQuaternion(ry(yaw)).multiplyScalar(scale));this.root.scale.setScalar(scale);const d=this.mat.uniforms.droop.value.set(0,-1,0);d.applyQuaternion(this.root.quaternion.clone().invert())}
+ place(x,y,z,yaw,scale=1){this.root.position.set(x,y,z);this.root.quaternion.copy(ry(yaw)).multiply(this.rollQ||rz(0));if(this.off)this.root.position.add(this.off.clone().applyQuaternion(ry(yaw)).multiplyScalar(scale));this.root.scale.setScalar(scale);}
 }
